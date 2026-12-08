@@ -1,0 +1,21 @@
+# .NET / Visual Studio
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+*.cache
+
+# Node / Vite / React
+FE/node_modules/
+FE/dist/
+FE/.vite/
+.env
+.env.local
+.env.*.local
+*.local
+
+# OS & Logs
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,91 @@
+@Host = https://localhost:7265
+
+### 1. Đăng nhập tài khoản Admin mặc định
+# @name loginAdmin
+POST {{Host}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "Xuong360@123"
+}
+
+### 2. Đăng nhập tài khoản Staff (để test lấy userId khóa thử hoặc test RBAC)
+# @name loginStaff
+POST {{Host}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "username": "staff1",
+  "password": "Xuong360@123"
+}
+
+### 3. Đổi cặp Token mới (Refresh Token Rotation)
+# @name refreshToken
+POST {{Host}}/api/v1/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{loginAdmin.response.body.$.refreshToken}}"
+}
+
+### 4. Admin khóa tài khoản Staff (test SecurityStamp + IMemoryCache)
+PATCH {{Host}}/api/v1/users/{{loginStaff.response.body.$.user.id}}/status
+Authorization: Bearer {{loginAdmin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "isActive": false
+}
+
+### 5. Đăng xuất (Thu hồi Refresh Token mới nhất)
+POST {{Host}}/api/v1/auth/logout
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refreshToken.response.body.$.refreshToken}}"
+}
+
+### =========================================================================
+### GIAI ĐOẠN 1: KHO & DANH MỤC (Module.Catalog)
+### =========================================================================
+
+### 6. [Admin] Tra cứu danh mục phụ tùng (CÓ CostPrice)
+# @name adminCatalog
+GET {{Host}}/api/v1/catalog/items
+Authorization: Bearer {{loginAdmin.response.body.$.accessToken}}
+
+### 7. [Staff] Tra cứu danh mục phụ tùng (ẨN HOÀN TOÀN CostPrice)
+GET {{Host}}/api/v1/catalog/items
+Authorization: Bearer {{loginStaff.response.body.$.accessToken}}
+
+### 8. Lọc phụ tùng dưới định mức tồn kho (lowStockOnly=true)
+GET {{Host}}/api/v1/catalog/items?lowStockOnly=true
+Authorization: Bearer {{loginAdmin.response.body.$.accessToken}}
+
+### 9. [Admin] Tạo phiếu nhập kho & hoàn tất ngay (cộng tồn + tính giá vốn BQ + ghi Thẻ kho)
+POST {{Host}}/api/v1/inventory/imports
+Authorization: Bearer {{loginAdmin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "supplierName": "Đại lý Phụ tùng Chính hãng Tân Thành",
+  "invoiceNumber": "HD-001234",
+  "note": "Nhập bổ sung Bugi NGK",
+  "completeImmediately": true,
+  "items": [
+    {
+      "catalogItemId": "{{adminCatalog.response.body.$[0].id}}",
+      "quantity": 10,
+      "unitImportPrice": 45000
+    }
+  ]
+}
+
+### 10. [Admin/Accountant] Tra cứu Thẻ kho (S2-HKD)
+GET {{Host}}/api/v1/inventory/transactions
+Authorization: Bearer {{loginAdmin.response.body.$.accessToken}}
+
+### 11. [Staff] Thử gọi Thẻ kho -> Kỳ vọng 403 Forbidden
+GET {{Host}}/api/v1/inventory/transactions
+Authorization: Bearer {{loginStaff.response.body.$.accessToken}}
